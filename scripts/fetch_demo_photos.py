@@ -103,7 +103,10 @@ def main():
                 if got >= PER_QUERY:
                     break
             time.sleep(1)
-    (ROOT / 'manifest.json').write_text(json.dumps(manifest, indent=2))
+    old = ROOT / 'manifest.json'
+    if old.exists():  # keep credits of collections not fetched in this run
+        manifest = {**json.loads(old.read_text()), **manifest}
+    old.write_text(json.dumps(manifest, indent=2))
     lines = ['Demo photos from Wikimedia Commons. Each is used under its own licence.\n']
     for items in manifest.values():
         for m in items:

@@ -93,9 +93,38 @@ COLLECTIONS = [
 ]
 
 PHOTO_DIR = Path(settings.BASE_DIR) / 'demo_assets'
-PHOTO_FOLDERS = {'Emma': 'emma', 'Max the Dog': 'max', 'Luna the Cat': 'luna', 'Honda Civic': 'civic'}
+PHOTO_FOLDERS = {
+    'Emma': 'emma', 'Max the Dog': 'max', 'Luna the Cat': 'luna', 'Honda Civic': 'civic',
+    'Backyard Garden': 'garden', 'Kitchen Renovation': 'kitchen', 'Japan Trip': 'japan',
+    'Fitness Journey': 'fitness', 'Grandpa Joe': 'grandpa',
+}
 # Downloaded files that do not suit the story (see demo_assets/CREDITS.txt).
-SKIP_PHOTOS = {'emma/03.jpg', 'emma/07.jpg', 'emma/09.jpg', 'emma/10.jpg', 'max/07.jpg', 'civic/07.jpg'}
+SKIP_PHOTOS = {
+    'emma/03.jpg', 'emma/07.jpg', 'emma/09.jpg', 'emma/10.jpg', 'max/07.jpg', 'civic/07.jpg',
+    'garden/04.jpg', 'garden/07.jpg', 'garden/08.jpg', 'kitchen/03.jpg', 'kitchen/04.jpg', 'kitchen/06.jpg',
+    'grandpa/01.jpg', 'grandpa/03.jpg', 'grandpa/06.jpg', 'grandpa/07.jpg',
+}
+
+
+# Which downloaded photo suits which moment (see demo_assets/CREDITS.txt). Moments not listed get no photo.
+MOMENT_PHOTOS = {
+    'Took first steps': ['emma/05'], 'Learned to ride a bike': ['emma/01', 'emma/02'], 'Seventh birthday': ['emma/04'],
+    'School science fair': ['emma/08'], 'Swimming badge': ['emma/11', 'emma/12'],
+    'Came home': ['max/01', 'max/02'], 'First beach trip': ['max/03', 'max/04'], 'Second birthday': ['max/08'],
+    'Puppy training class': ['max/05'], 'Got a new bed': ['max/06'],
+    'Adopted from shelter': ['luna/02'], 'Climbed the bookshelf': ['luna/05', 'luna/06'],
+    'New scratching post': ['luna/03', 'luna/04'], 'Dental cleaning': ['luna/07'],
+    'Bought the car': ['civic/01', 'civic/02'], 'New tyres': ['civic/03', 'civic/04'],
+    'Battery replaced': ['civic/05', 'civic/06'], 'Road trip to the coast': ['civic/08'],
+    'Built raised beds': ['garden/01', 'garden/02'], 'Planted tomatoes': ['garden/05'], 'First harvest': ['garden/03'],
+    'Composting started': ['garden/09', 'garden/10'], 'Spring planting': ['garden/06'],
+    'Demolition day': ['kitchen/01'], 'Cabinets installed': ['kitchen/02'], 'Finished!': ['kitchen/05'],
+    'Landed in Tokyo': ['japan/01', 'japan/02'], 'Kyoto bamboo grove': ['japan/03', 'japan/04'],
+    'Street food in Osaka': ['japan/05', 'japan/06'], 'Flew home': ['japan/07'], 'Flights booked': ['japan/08'],
+    'Joined the gym': ['fitness/01', 'fitness/02'], 'First 5K': ['fitness/04'], 'First 10K race': ['fitness/03'],
+    'Ran 8K without stopping': ['fitness/06'],
+    'Eightieth birthday': ['grandpa/04', 'grandpa/05'], 'Recorded his stories': ['grandpa/02'],
+}
 
 
 def photo_pool(name):
@@ -165,24 +194,24 @@ class Command(BaseCommand):
         added = 0
         for name, _group, _details, moments in COLLECTIONS:
             pool = photo_pool(name)
-            entity = Entity.objects.filter(user=user, EntityName=name[:20]).first()
+            # istartswith so a collection renamed in the UI ("Emma" -> "Emma John") still matches
+            entity = Entity.objects.filter(user=user, EntityName__istartswith=name[:20], deleted_at=None).first()
             if not pool or entity is None:
                 continue
             with pool[0].open('rb') as fh:
                 entity.ImageFileName = default_storage.save(f'entities/{random_name(".jpg")}', ContentFile(fh.read())).split('/')[-1]
             entity.save(update_fields=['ImageFileName'])
-            queue = list(pool)
-            for _days, title, _text, _tags, wanted in moments:
+            for _days, title, _text, _tags, _wanted in moments:
                 event = Event.objects.filter(entity=entity, EventName=title[:25], deleted_at=None).first()
-                for pos in range(wanted):
-                    if event is None or not queue:
-                        break
-                    data = queue.pop(0).read_bytes()
+                for pos, key in enumerate(MOMENT_PHOTOS.get(title, [])):
+                    file = PHOTO_DIR / f'{key}.jpg'
+                    if event is None or not file.exists():
+                        continue
+                    data = file.read_bytes()
                     content = ContentFile(data, name=random_name('.jpg'))
                     thumb = make_thumbnail(content)
                     content.seek(0)
-                    EventImage.objects.create(event=event, image=content, thumbnail=thumb,
-                                              size=len(data), position=pos)
+                    EventImage.objects.create(event=event, image=content, thumbnail=thumb, size=len(data), position=pos)
                     added += 1
         return added
 
@@ -191,7 +220,7 @@ class Command(BaseCommand):
             img.image.delete(save=False)
             img.thumbnail.delete(save=False)
             img.delete()
-        for entity in Entity.objects.filter(user=user).exclude(ImageFileName=''):
+        for entity in Entity.objects.filter(user=user).exclude(ImageFileName='').exclude(ImageFileName=None):
             default_storage.delete(f'entities/{entity.ImageFileName}')
             entity.ImageFileName = ''
             entity.save(update_fields=['ImageFileName'])

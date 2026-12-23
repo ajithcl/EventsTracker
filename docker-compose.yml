@@ -1,0 +1,17 @@
+# One-command run:  docker compose up --build   then open http://127.0.0.1:8000/
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"   # reachable from this machine only
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-demo-only-change-me}
+      DJANGO_ALLOWED_HOSTS: 127.0.0.1,localhost
+      DATABASE_URL: sqlite:////data/db.sqlite3
+    volumes:
+      - data:/data
+      - media:/app/media
+
+volumes:
+  data:
+  media:
