@@ -7,3 +7,8 @@ venv/
 db.sqlite3
 db.sqlite3.bak
 media/
+.env
+frontend/node_modules/
+frontend/dist/
+*.log
+db.sqlite3.bak*

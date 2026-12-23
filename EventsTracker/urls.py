@@ -17,8 +17,11 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import path,include
+from drf_spectacular.views import SpectacularAPIView
 
 urlpatterns = [
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/v1/', include('EventsTracker.api_urls')),
     path('', include('login.urls')),
     path('admin/', admin.site.urls),
     path('events/', include('events.urls')),
