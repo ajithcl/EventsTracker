@@ -4,7 +4,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.conf import settings
 from rest_framework import serializers
 
-from EventsTracker.common import save_uploaded_image
+from django.core.files.storage import default_storage
+
+from common.images import random_name, validate_image
 from .models import Entity
 
 
@@ -40,9 +42,11 @@ class EntitySerializer(serializers.ModelSerializer):
         remove = validated_data.pop('remove_cover', False)
         if cover_file is not None:
             try:
-                validated_data['ImageFileName'] = save_uploaded_image(cover_file, 'entities', 'entity_')
+                extension = validate_image(cover_file)
             except DjangoValidationError as exc:
                 raise serializers.ValidationError({'cover_file': exc.messages})
+            stored = default_storage.save(f'entities/entity_{random_name(extension)}', cover_file)
+            validated_data['ImageFileName'] = stored.rsplit('/', 1)[-1]
         elif remove:
             validated_data['ImageFileName'] = ''
 

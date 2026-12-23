@@ -4,34 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-EventsTracker is a learning Django 3.2 project for tracking events for persons or objects ("entities"). SQLite database (`db.sqlite3`, git-ignored). A local virtualenv lives in `venv/`. Requirements doc: `EventsTracker_Requirements.docx`.
+EventsTracker keeps timelines of events for people, pets or things ("entities"). Django 5.2 REST API (`/api/v1/`) plus a React + TypeScript single-page app in `frontend/`. SQLite by default (`db.sqlite3`, git-ignored). Local virtualenv in `venv/`. See `docs/ARCHITECTURE.md` (design) and `docs/PLAN.md` (modernisation plan).
 
 ## Commands
 
 ```
-python manage.py runserver          # dev server, login page at /
-python manage.py makemigrations
-python manage.py migrate
-python manage.py createsuperuser    # users for login are Django auth users
-python manage.py test               # all tests (security tests live in events/tests.py)
-python manage.py test events        # one app
-python manage.py test events.tests.SomeTest.test_x   # single test
+scripts/run.sh                         # build UI if needed, migrate, serve everything on http://127.0.0.1:8000/
+scripts/dev.sh                         # live reload: Django :8000 + Vite :5173 (open :5173)
+venv/bin/python -m pytest              # back-end tests (use -q; one file: pytest events/test_api.py)
+cd frontend && npm test                # UI unit tests (vitest)
+cd frontend && npm run typecheck && npx oxlint   # types + lint
+cd frontend && npm run build           # production build into frontend/dist
+venv/bin/python manage.py makemigrations / migrate / createsuperuser
+venv/bin/python manage.py spectacular --validate --file schema.yml   # OpenAPI schema check
+venv/bin/python manage.py backfill_thumbnails | purge_trash          # maintenance commands
 ```
-
-No linter or build step is configured.
 
 ## Architecture
 
-Three Django apps wired in `EventsTracker/urls.py`: `login` (mounted at `/`), `events` (`/events/`), `entities` (`/entities/`).
-
-- **Page + JSON pattern**: each app serves one HTML template (`display_events` / `entities` / `login` views) and the page's JS (`<app>/static/js/*.js`) calls sibling endpoints (`create_*`, `get_*`) that return `JsonResponse({'result': 'success'|'error', 'comments'?, 'data'?})`; `data` is a plain list of dicts. JS builds DOM with `.text()`/`.attr()` (never `innerHTML` with user data).
-- **Auth**: standard Django auth. `login.views.verify_login` is POST-only (CSRF token from the form), calls `authenticate` + `login()`. Pages use `@login_required` (redirect to `LOGIN_URL='/'`); JSON endpoints use `EventsTracker.common.api_login_required` (401 JSON). Use `request.user`.
-- **Data ownership**: `Entity.user` is a FK to the auth user; `Event.entity` is a FK to `Entity`. Always filter by `user=request.user` / look entities up with `user=request.user`. Events page is addressed by `?entity=<id>`.
-- **Image uploads**: `EventsTracker.common.save_uploaded_image` validates (extension allow-list, magic bytes, 5 MB) and writes a uuid-named file to `MEDIA_ROOT/entities|events/`; only the file name is stored in `ImageFileName`. `/media/` is served by runserver only (local use).
-- **CSRF**: enabled everywhere; forms include `{% csrf_token %}` and `new FormData(this)` / `serialize()` send it.
-- **Settings**: `SECRET_KEY` from `DJANGO_SECRET_KEY` or a generated git-ignored `.secret_key`; `DJANGO_DEBUG=0` turns debug off.
-- Templates: `login/templates/bootstrap_theme.html` is the shared base theme.
+- **Apps:** `accounts` (auth/profile API), `entities`, `events` (events, tags, images, dashboard), `common` (pagination, throttles, CSRF helper, image validation/thumbnails, ordering filter). Router is in `EventsTracker/api_urls.py`; `EventsTracker/views.py:spa` serves `frontend/dist/index.html` for all non-API paths.
+- **Ownership:** `Entity.user` FK; `Event.entity` FK; tags per user. Always scope querysets by `request.user` (events via `entity__user`). Public ids are UUIDs (`id` in JSON = model `uuid`).
+- **Soft delete:** `deleted_at` on Entity/Event. `DELETE` trashes; `DELETE` on a trashed item purges. Lists hide trashed items unless `?trash=1`.
+- **Model field names are legacy** (`EntityName`, `EventDate`, ...); serializers expose clean names (`name`, `date`, ...).
+- **Uploads:** validate with `common.images.validate_image`; event images are `EventImage` rows with a generated thumbnail; entity covers are stored as a file name in `Entity.ImageFileName` under `media/entities/`.
+- **Auth:** session cookies + CSRF (SPA sends `X-CSRFToken`). Login/sign-up are rate limited; `REGISTRATION_OPEN=0` closes sign-up.
+- **Front end:** `src/lib/api.ts` (fetch + CSRF), `src/lib/queries.ts` (TanStack Query hooks; after writes everything except `me`/`config` is invalidated), `src/features/*` screens, `src/components/ui` primitives. Tailwind 4 theme tokens live in `src/styles/index.css`; dark mode is the `dark` class on `<html>`.
+- **Offline:** no CDNs; fonts and icons are bundled.
 
 ## Repo notes
 
-- `.gitignore` excludes `db.sqlite3`, `media/`, `.secret_key`, `__pycache__`, `.idea/`. Older commits still contain tracked copies of some of these.
+- `.gitignore` excludes `db.sqlite3`, `media/`, `.secret_key`, `.env`, `__pycache__`, `.idea/`, `frontend/node_modules`, `frontend/dist`.
+- Some older files show whole-file diffs because of line-ending changes; avoid committing those unintentionally.

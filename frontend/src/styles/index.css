@@ -1,0 +1,112 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: #ffffff;
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 18px 40px -16px rgb(79 70 229 / 0.35);
+  --animate-shimmer: shimmer 1.6s infinite linear;
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+:root {
+  --background: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1f2f8;
+  --foreground: #0f172a;
+  --muted: #64748b;
+  --border: #e5e7ef;
+  --brand: #5b5bf0;
+  --brand-soft: #eeefff;
+  --danger: #e11d48;
+  --success: #059669;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b0d17;
+  --surface: #131626;
+  --surface-2: #1b1f33;
+  --foreground: #e8eaf6;
+  --muted: #8f96b3;
+  --border: #252a44;
+  --brand: #8b8bff;
+  --brand-soft: #1f2250;
+  --danger: #fb7185;
+  --success: #34d399;
+  color-scheme: dark;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 340px;
+  background:
+    radial-gradient(
+      60% 100% at 20% 0%,
+      color-mix(in oklab, var(--brand) 18%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 100% at 85% 0%,
+      color-mix(in oklab, #a855f7 14%, transparent),
+      transparent 70%
+    );
+  pointer-events: none;
+  z-index: 0;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

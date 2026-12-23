@@ -1,6 +1,6 @@
 # Modernisation plan: Django API + React front end
 
-Status: approved. Work proceeds phase by phase, each ending with passing tests and a review by the project owner.
+Status: implemented (phases 0 to 5). Differences from the plan: settings stay in one env-driven `settings.py` instead of a base/local split; no Playwright suite (UI was verified manually in Chrome); avatars were left out of the profile.
 
 ## 1. Decisions
 

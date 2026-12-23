@@ -65,8 +65,6 @@ CSRF_TRUSTED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'] if DEB
 # Whether anyone may create an account through the API.
 REGISTRATION_OPEN = os.environ.get('REGISTRATION_OPEN', '1') == '1'
 
-LOGIN_URL = '/'
-
 
 # Application definition
 
@@ -80,10 +78,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'drf_spectacular',
     'accounts.apps.AccountsConfig',
-    'login.apps.LoginConfig',
     'events.apps.EventsConfig',
     'entities.apps.EntitiesConfig',
-
 ]
 
 MIDDLEWARE = [

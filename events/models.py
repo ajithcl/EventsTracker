@@ -26,7 +26,6 @@ class Event(models.Model):
     EventDate = models.DateField()
     EventName = models.CharField(max_length=25)
     Comments = models.CharField(max_length=500, blank=True)
-    ImageFileName = models.CharField(max_length=50, blank=True, default='')  # legacy, see EventImage
     tags = models.ManyToManyField(Tag, related_name='events', blank=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)

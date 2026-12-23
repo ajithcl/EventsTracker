@@ -1,123 +1,111 @@
-# EventsTracker Architecture
+# EventsTracker architecture
 
-A small server-rendered Django 3.2 application with a jQuery front end. Users log in, create **entities** (people or objects) and record dated **events** against each entity, optionally with an image.
+EventsTracker keeps timelines of events for people, pets or things ("entities"). It is a **Django REST API** with a **React single-page app**. Everything runs on one machine and works offline.
 
 ## 1. Stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Django 3.2, Python (venv in `venv/`) |
-| Database | SQLite (`db.sqlite3`, committed to git) |
-| Front end | Django templates, Bootstrap 5.1.1 and jQuery 3.6 from CDNs |
-| Auth | `django.contrib.auth` users, with a hand-rolled session flag |
-| File storage | Local filesystem, inside each app's `static/` directory |
+| Back end | Django 5.2, Django REST Framework, drf-spectacular (OpenAPI), Pillow |
+| Database | SQLite by default; `DATABASE_URL` switches to Postgres etc. |
+| Front end | React 19, TypeScript (strict), Vite, Tailwind CSS 4, Radix UI primitives, TanStack Query, React Router, React Hook Form + Zod, Motion |
+| Tests | pytest + pytest-django (API), Vitest + Testing Library (UI) |
 
-## 2. Project layout
+## 2. Layout
 
 ```
-EventsTracker/     project package: settings.py, root urls.py, wsgi/asgi
-login/             login page, credential check, logout; shared base template
-entities/          Entity model, form, entity page and JSON endpoints
-events/            Event model, form, event page and JSON endpoints
-static/            empty project-level static dir (STATICFILES_DIRS is commented out)
+EventsTracker/   settings, root urls, api_urls (router), spa view
+accounts/        sign-up, login, logout, profile, password (API only)
+entities/        Entity model, serializer, viewset (api.py)
+events/          Event, EventImage, Tag models, serializers, viewsets, dashboard, management commands
+common/          pagination, throttles, csrf helper, image validation + thumbnails, ordering filter
+frontend/        Vite + React app (src/app, components, features/*, lib)
+scripts/         run.sh (build + serve), dev.sh (live reload)
+docs/            ARCHITECTURE.md, PLAN.md
 ```
 
-Each app holds its own `views.py`, `urls.py`, `models.py`, `forms.py` (ModelForm validation), `templates/` and `static/js/`. `EventsTracker/common.py` holds the shared `api_login_required` decorator and `save_uploaded_image`. `login/templates/bootstrap_theme.html` is the base layout that every page extends.
-
-## 3. Routing
-
-Root `EventsTracker/urls.py` includes the three apps.
-
-| URL | View | Purpose |
-|---|---|---|
-| `/` | `login.views.login` | Login page |
-| `/login/verify_login` | `login.views.verify_login` | POST (CSRF-protected) credential check, returns JSON |
-| `/logout` | `login.views.logout` | Logs out, redirects to `/` |
-| `/entities/` | `entities.views.entities` | Entity list page (`@login_required`) |
-| `/entities/create_entity` | `create_entity` | POST, multipart, creates an Entity |
-| `/entities/get_entities` | `get_entity_details` | GET, the user's entities as JSON |
-| `/events/?entity=<id>` | `events.views.display_events` | Event page for the user's entity (404 otherwise) |
-| `/events/create_event` | `create_event` | POST, multipart, creates an Event |
-| `/events/get_events?entity_id=<id>` | `get_event_details` | GET, events for that entity, newest first |
-| `/admin/` | Django admin | No models are registered |
-
-## 4. Request pattern: thin page, JSON API
-
-Every screen follows the same two-step pattern:
-
-1. A Django view renders a mostly static HTML template. Only `events.html` receives context (`entity`).
-2. The page's JS (`<app>/static/js/*.js`) fetches data from sibling endpoints with `$.ajax`. It builds the DOM with jQuery `.text()`/`.attr()`, so user text is never parsed as HTML. Create forms submit `FormData` (so images can be uploaded), then show a temporary success alert.
-
-All endpoints return `JsonResponse({'result': 'success' | 'error', 'comments'?: ..., 'data'?: ...})`. List endpoints put a plain list of dicts in `data` (for example `{id, name, comments, image}`).
+## 3. Request flow
 
 ```mermaid
 sequenceDiagram
-    participant B as Browser (jQuery)
-    participant V as Django views
-    participant DB as SQLite
+    participant B as Browser (React)
+    participant D as Django
+    participant DB as Database
     participant FS as media/
-    B->>V: POST /login/verify_login (form + CSRF token)
-    V->>V: authenticate() then login(request, user)
-    V-->>B: {"result":"success"}
-    B->>V: GET /entities/ (page)
-    B->>V: GET /entities/get_entities
-    V->>DB: Entity.filter(user=request.user)
-    V-->>B: {"data": [{"id","name","comments","image"}]}
-    B->>V: POST /entities/create_entity (FormData + image)
-    V->>FS: validate, write media/entities/entity_<uuid>.<ext>
-    V->>DB: Entity.create(... ImageFileName)
-    V-->>B: {"result":"success"}
+    B->>D: GET /entities/abc (any non-API path)
+    D-->>B: frontend/dist/index.html
+    B->>D: GET /api/v1/auth/me (session cookie)
+    D-->>B: 200 user, or 401/403
+    B->>D: POST /api/v1/events/ (JSON, X-CSRFToken)
+    D->>DB: validate, check entity belongs to user, insert
+    B->>D: POST /api/v1/events/{id}/images/ (multipart)
+    D->>FS: validate, store original + JPEG thumbnail
+    D-->>B: image urls
 ```
 
-User flow: login, then redirect to `/entities`. Each entity card links to `/events/?entity=<id>`, and the events page lists and creates events for that entity.
+Django serves the built React app (`frontend/dist`) for every path that is not `/api`, `/admin`, `/media` or `/static`. React Router handles the screens. In development, Vite runs on :5173 and proxies `/api` and `/media` to Django on :8000.
 
-## 5. Authentication and session
+## 4. API (`/api/v1/`)
 
-- `verify_login` is POST-only. It calls `authenticate()` and then `django.contrib.auth.login()`, so `request.user` and the standard session machinery are used everywhere.
-- Pages use `@login_required` (redirect to `LOGIN_URL = '/'`). JSON endpoints use `api_login_required`, which answers HTTP 401 with JSON.
-- Logout calls `django.contrib.auth.logout()` and redirects to `/`.
-- Users are created with `createsuperuser` or the admin. There is no sign-up flow.
+Interactive schema: `GET /api/schema/` (OpenAPI YAML). All endpoints need a login except `auth/csrf`, `auth/config`, `auth/register`, `auth/login`.
+
+| Endpoint | Purpose |
+|---|---|
+| `auth/register`, `auth/login`, `auth/logout`, `auth/me` (GET/PATCH), `auth/password` | Accounts and profile (theme, display name, email) |
+| `entities/` | CRUD. Query: `search`, `category`, `ordering` (`name`, `created`, `updated`, `event_count`, `last_event`, prefix `-` to reverse), `trash=1`, `page` |
+| `entities/{id}/restore/`, `entities/categories/`, `entities/{id}/events/` | Restore from trash, category list, an entity's events |
+| `events/` | CRUD. Query: `entity`, `tag`, `date_from`, `date_to`, `search`, `ordering`, `trash=1` |
+| `events/{id}/images/` (POST), `events/{id}/images/{image_id}/` (DELETE), `events/{id}/images/reorder/` | Photos (max 10 per event) |
+| `tags/` | CRUD |
+| `dashboard/` | Counts, recent events, events per month, most active entities |
+
+Conventions: ids are UUIDs; lists are paginated (`count`, `next`, `previous`, `results`); validation errors are `{field: [messages]}`. `DELETE` moves an item to the trash, and `DELETE` on an item already in the trash removes it permanently. `manage.py purge_trash` removes items trashed more than 30 days ago.
+
+## 5. Security model
+
+- **Sessions + CSRF.** DRF `SessionAuthentication`. The SPA calls `auth/csrf` once and sends `X-CSRFToken` on writes. Login and sign-up check CSRF explicitly.
+- **Rate limiting.** Login and sign-up: 20/minute per IP. General: 2000/hour per user.
+- **Ownership.** Every query is scoped to `request.user` (entities directly, events through their entity, tags by user). Another user's id returns 404.
+- **Uploads.** Extension allow-list, leading-bytes check, Pillow verification, 5 MB cap, random file names, thumbnails re-encoded as JPEG.
+- **Rendering.** React escapes all text; no `dangerouslySetInnerHTML`.
+- **Config.** Secret key from `DJANGO_SECRET_KEY` or a generated, git-ignored `.secret_key`; `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `REGISTRATION_OPEN` from the environment or `.env`.
 
 ## 6. Data model
 
 ```mermaid
 erDiagram
     USER ||--o{ ENTITY : owns
+    USER ||--o{ TAG : owns
+    USER ||--|| PROFILE : has
     ENTITY ||--o{ EVENT : has
+    EVENT ||--o{ EVENT_IMAGE : has
+    EVENT }o--o{ TAG : tagged
     ENTITY {
+        uuid uuid
         string EntityName "max 20"
-        date CreatedDate
-        date UpdatedDate
-        string Comments "max 1000, optional"
-        string ImageFileName "max 50, optional"
+        string category "max 30"
+        string Comments "max 1000"
+        string ImageFileName "cover, in media/entities"
+        datetime deleted_at "soft delete"
     }
     EVENT {
+        uuid uuid
         date EventDate
         string EventName "max 25"
-        string Comments "max 500, optional"
-        string ImageFileName "max 50, optional"
+        string Comments "max 500"
+        datetime deleted_at "soft delete"
+    }
+    EVENT_IMAGE {
+        uuid uuid
+        file image
+        file thumbnail
+        int position
     }
 ```
 
-`Entity.user` and `Event.entity` are foreign keys (`on_delete=CASCADE`). Views always scope queries by `user=request.user`, so an event can only be created on, or read from, one of the user's own entities. Input is validated by `EntityForm` and `EventForm`.
+## 7. Caveats
 
-## 7. Image upload
-
-`EventsTracker.common.save_uploaded_image` is the single upload path. It allows only `.jpg .jpeg .png .gif .webp`, checks the file's leading bytes match, rejects files over 5 MB, and writes a `uuid4`-named file under `MEDIA_ROOT`.
-
-| App | Prefix | Written to | Browser URL |
-|---|---|---|---|
-| entities | `entity_` | `media/entities/` | `/media/entities/<file>` |
-| events | `event_` | `media/events/` | `/media/events/<file>` |
-
-Only the filename is stored in `ImageFileName`. `/media/` is served by Django's `static()` URL helper, which works only with the dev server. That is fine for local use. Any real deployment needs a web server for `media/`.
-
-## 8. Security notes and remaining caveats
-
-Fixed in the security pass: login checks everywhere, real foreign keys, escaped rendering, CSRF protection, POST login, upload validation, ownership checks, settings from the environment, git-ignored data. Still to know:
-
-- **Local use only.** `ALLOWED_HOSTS` is `127.0.0.1`/`localhost`, `DEBUG` defaults to on, and `/media/` is served by the dev server. Do not expose it to a network as is.
-- **No login rate limiting or password policy beyond Django's defaults.** Logout works on GET.
-- **Bootstrap and jQuery come from CDNs** (jQuery without an integrity hash), so the pages need internet access.
-- **Unused code.** `UpdatedDate` is only set at creation, and the admin registers no models.
-- **Secrets.** `SECRET_KEY` comes from `DJANGO_SECRET_KEY` or the git-ignored `.secret_key`. The old key is still in git history, so do not reuse it.
+- **Local use.** `ALLOWED_HOSTS` defaults to localhost, `DEBUG` defaults to on, and `/media/` and the built app are served by Django itself. A real deployment needs a web server for static and media files and `DJANGO_DEBUG=0`.
+- **Offline.** All JS, CSS and fonts are bundled. Only the first `npm install` and `pip install` need the internet.
+- **Gaps.** No end-to-end browser test suite is checked in (the UI was verified manually in Chrome). Password reset by email is not implemented. The admin site (`/admin/`) works for superusers.
+- **History.** The original server-rendered app (login/entities/events templates and jQuery) was replaced by this design. See git history for it.
