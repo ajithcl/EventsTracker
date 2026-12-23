@@ -1,14 +1,13 @@
 """Create a demo user with realistic dummy data: ``manage.py seed_demo USER PASSWORD``."""
-import io
-import random
+from pathlib import Path
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
-from PIL import Image, ImageDraw
 
 from accounts.models import get_profile
 from common.images import make_thumbnail, random_name
@@ -93,33 +92,17 @@ COLLECTIONS = [
     ]),
 ]
 
-PALETTES = [
-    ((255, 94, 98), (255, 195, 113)), ((67, 206, 162), (24, 90, 157)), ((142, 45, 226), (74, 0, 224)),
-    ((252, 74, 26), (247, 183, 51)), ((17, 153, 142), (56, 239, 125)), ((236, 64, 122), (255, 138, 101)),
-    ((52, 152, 219), (155, 89, 182)), ((44, 62, 80), (76, 161, 175)),
-]
+PHOTO_DIR = Path(settings.BASE_DIR) / 'demo_assets'
+PHOTO_FOLDERS = {'Emma': 'emma', 'Max the Dog': 'max', 'Luna the Cat': 'luna', 'Honda Civic': 'civic'}
+# Downloaded files that do not suit the story (see demo_assets/CREDITS.txt).
+SKIP_PHOTOS = {'emma/03.jpg', 'emma/07.jpg', 'emma/09.jpg', 'emma/10.jpg', 'max/07.jpg', 'civic/07.jpg'}
 
 
-def make_image(label, rng, size=(1200, 800)):
-    """A gradient picture with soft shapes and a caption, so the demo looks varied."""
-    start, end = rng.choice(PALETTES)
-    w, h = size
-    img = Image.new('RGB', size)
-    px = ImageDraw.Draw(img)
-    for y in range(h):
-        t = y / h
-        px.line([(0, y), (w, y)], fill=tuple(int(start[i] + (end[i] - start[i]) * t) for i in range(3)))
-    overlay = Image.new('RGBA', size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    for _ in range(6):
-        r = rng.randint(80, 260)
-        x, y = rng.randint(0, w), rng.randint(0, h)
-        od.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, rng.randint(25, 70)))
-    img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
-    ImageDraw.Draw(img).text((40, h - 60), f'Demo photo - {label}', fill=(255, 255, 255))
-    buffer = io.BytesIO()
-    img.save(buffer, format='JPEG', quality=88)
-    return buffer.getvalue()
+def photo_pool(name):
+    folder = PHOTO_FOLDERS.get(name)
+    if not folder:
+        return []
+    return [f for f in sorted((PHOTO_DIR / folder).glob('*.jpg')) if f'{folder}/{f.name}' not in SKIP_PHOTOS]
 
 
 class Command(BaseCommand):
@@ -129,12 +112,19 @@ class Command(BaseCommand):
         parser.add_argument('username')
         parser.add_argument('password')
         parser.add_argument('--display-name', default='')
+        parser.add_argument('--replace-photos', action='store_true',
+                            help='for an existing demo user: swap its photos for those in demo_assets/')
 
-    def handle(self, *args, username, password, display_name, **options):
+    def handle(self, *args, username, password, display_name, replace_photos, **options):
         User = get_user_model()
-        if User.objects.filter(username__iexact=username).exists():
+        existing = User.objects.filter(username__iexact=username).first()
+        if existing and replace_photos:
+            self.clear_photos(existing)
+            n = self.attach_photos(existing)
+            self.stdout.write(self.style.SUCCESS(f'Replaced photos for "{username}": {n} photos attached.'))
+            return
+        if existing:
             raise CommandError(f'User "{username}" already exists; nothing changed.')
-        rng = random.Random(42)
         today = date.today()
         user = User.objects.create_user(username=username, password=password)
         profile = get_profile(user)
@@ -143,14 +133,12 @@ class Command(BaseCommand):
 
         tags = {n: Tag.objects.create(user=user, name=n, color=c) for n, c in TAGS.items()}
         counts = {'entities': 0, 'events': 0, 'images': 0}
-        position_seed = 0
 
         for name, group, details, moments in COLLECTIONS:
             first = today - timedelta(days=max(m[0] for m in moments) + 5)
-            cover = default_storage.save(f'entities/{random_name(".jpg")}', ContentFile(make_image(name, rng, (900, 900))))
             entity = Entity.objects.create(
                 user=user, EntityName=name[:20], category=group, Comments=details,
-                CreatedDate=first, UpdatedDate=today, ImageFileName=cover.split('/')[-1],
+                CreatedDate=first, UpdatedDate=today,
             )
             counts['entities'] += 1
             for days_ago, title, text, tag_names, photos in moments:
@@ -158,15 +146,6 @@ class Command(BaseCommand):
                                              EventName=title[:25], Comments=text)
                 event.tags.set([tags[t] for t in tag_names])
                 counts['events'] += 1
-                for pos in range(photos):
-                    position_seed += 1
-                    content = ContentFile(make_image(f'{title} {pos + 1}', rng), name=random_name('.jpg'))
-                    thumb = make_thumbnail(content)
-                    content.seek(0)
-                    EventImage.objects.create(event=event, image=content, thumbnail=thumb,
-                                              size=content.size, position=pos)
-                    counts['images'] += 1
-
         # Something in "Recently deleted" so that screen has content too.
         gone = Entity.objects.create(user=user, EntityName='Old Bicycle', category='Things',
                                      Comments='Sold last month.', CreatedDate=today - timedelta(days=400),
@@ -176,6 +155,43 @@ class Command(BaseCommand):
         Event.objects.create(entity=entity, EventDate=today - timedelta(days=70), EventName='Wrong entry',
                              Comments='Added by mistake.', deleted_at=timezone.now() - timedelta(days=1))
 
+        counts['images'] = self.attach_photos(user)
         self.stdout.write(self.style.SUCCESS(
             f'Created "{username}" with {counts["entities"]} collections, {counts["events"]} moments, '
             f'{counts["images"]} photos, {len(tags)} tags (+ 1 deleted collection, 1 deleted moment).'))
+
+    def attach_photos(self, user):
+        """Give a collection its cover and its moments photos from demo_assets/ (real photos only)."""
+        added = 0
+        for name, _group, _details, moments in COLLECTIONS:
+            pool = photo_pool(name)
+            entity = Entity.objects.filter(user=user, EntityName=name[:20]).first()
+            if not pool or entity is None:
+                continue
+            with pool[0].open('rb') as fh:
+                entity.ImageFileName = default_storage.save(f'entities/{random_name(".jpg")}', ContentFile(fh.read())).split('/')[-1]
+            entity.save(update_fields=['ImageFileName'])
+            queue = list(pool)
+            for _days, title, _text, _tags, wanted in moments:
+                event = Event.objects.filter(entity=entity, EventName=title[:25], deleted_at=None).first()
+                for pos in range(wanted):
+                    if event is None or not queue:
+                        break
+                    data = queue.pop(0).read_bytes()
+                    content = ContentFile(data, name=random_name('.jpg'))
+                    thumb = make_thumbnail(content)
+                    content.seek(0)
+                    EventImage.objects.create(event=event, image=content, thumbnail=thumb,
+                                              size=len(data), position=pos)
+                    added += 1
+        return added
+
+    def clear_photos(self, user):
+        for img in EventImage.objects.filter(event__entity__user=user):
+            img.image.delete(save=False)
+            img.thumbnail.delete(save=False)
+            img.delete()
+        for entity in Entity.objects.filter(user=user).exclude(ImageFileName=''):
+            default_storage.delete(f'entities/{entity.ImageFileName}')
+            entity.ImageFileName = ''
+            entity.save(update_fields=['ImageFileName'])
