@@ -43,9 +43,9 @@ export function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route element={<RequireAuth />}>
               <Route index element={<DashboardPage />} />
-              <Route path="entities" element={<EntitiesPage />} />
-              <Route path="entities/:id" element={<EntityDetailPage />} />
-              <Route path="trash" element={<TrashPage />} />
+              <Route path="collections" element={<EntitiesPage />} />
+              <Route path="collections/:id" element={<EntityDetailPage />} />
+              <Route path="deleted" element={<TrashPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

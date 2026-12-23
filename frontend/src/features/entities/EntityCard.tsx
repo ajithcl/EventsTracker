@@ -41,7 +41,7 @@ export function EntityCard({
       whileHover={{ y: -4 }}
       className="group relative overflow-hidden rounded-card border border-border bg-surface shadow-soft transition-shadow hover:shadow-lift"
     >
-      <Link to={`/entities/${entity.id}`} className="block" aria-label={`Open ${entity.name}`}>
+      <Link to={`/collections/${entity.id}`} className="block" aria-label={`Open ${entity.name}`}>
         <div className="relative aspect-[16/10] overflow-hidden">
           {entity.cover ? (
             <img
@@ -69,7 +69,7 @@ export function EntityCard({
           {entity.comments && <p className="line-clamp-2 text-sm text-muted">{entity.comments}</p>}
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <CalendarDays className="h-3.5 w-3.5" />
-            {entity.event_count} {entity.event_count === 1 ? 'event' : 'events'}
+            {entity.event_count} {entity.event_count === 1 ? 'moment' : 'moments'}
             {entity.last_event_date && <> · last {formatDate(entity.last_event_date)}</>}
           </p>
         </div>
@@ -91,7 +91,7 @@ export function EntityCard({
             Edit
           </MenuItem>
           <MenuItem onSelect={onDelete} danger icon={<Trash2 className="h-4 w-4" />}>
-            Move to trash
+            Delete
           </MenuItem>
         </DropdownMenu>
       </div>

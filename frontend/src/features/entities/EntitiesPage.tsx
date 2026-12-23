@@ -39,11 +39,13 @@ export function EntitiesPage() {
   return (
     <>
       <PageHeader
-        title="Entities"
-        subtitle={query.isSuccess ? `${total} ${total === 1 ? 'entity' : 'entities'}` : undefined}
+        title="Collections"
+        subtitle={
+          query.isSuccess ? `${total} ${total === 1 ? 'collection' : 'collections'}` : undefined
+        }
         actions={
           <Button onClick={openCreate}>
-            <Plus className="h-4 w-4" /> New entity
+            <Plus className="h-4 w-4" /> New collection
           </Button>
         }
       />
@@ -52,20 +54,20 @@ export function EntitiesPage() {
         <div className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <Input
-            aria-label="Search entities"
-            placeholder="Search entities"
+            aria-label="Search collections"
+            placeholder="Search collections"
             className="pl-10"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <Select
-          aria-label="Category"
+          aria-label="Group"
           className="w-44"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
         >
-          <option value="">All categories</option>
+          <option value="">All groups</option>
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -79,7 +81,7 @@ export function EntitiesPage() {
           <option value="name">Name A to Z</option>
           <option value="-name">Name Z to A</option>
           <option value="-last_event">Latest activity</option>
-          <option value="-event_count">Most events</option>
+          <option value="-event_count">Most moments</option>
           <option value="-created">Newest first</option>
         </Select>
       </div>
@@ -93,23 +95,23 @@ export function EntitiesPage() {
       ) : query.isError ? (
         <EmptyState
           icon={<Users className="h-6 w-6" />}
-          title="Could not load entities"
+          title="Couldn't load your collections"
           text="Check that the server is running, then try again."
           action={<Button onClick={() => query.refetch()}>Retry</Button>}
         />
       ) : entities.length === 0 ? (
         <EmptyState
           icon={<Users className="h-6 w-6" />}
-          title={filtered ? 'No matches' : 'No entities yet'}
+          title={filtered ? 'No matches' : 'Nothing here yet'}
           text={
             filtered
               ? 'Try a different search or category.'
-              : 'Create your first entity to start a timeline.'
+              : 'Start with someone or something you care about.'
           }
           action={
             !filtered && (
               <Button onClick={openCreate}>
-                <Plus className="h-4 w-4" /> New entity
+                <Plus className="h-4 w-4" /> New collection
               </Button>
             )
           }
@@ -148,15 +150,15 @@ export function EntitiesPage() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Move ${deleting?.name ?? ''} to trash?`}
-        description="Its events are hidden too. You can restore it from the Trash for 30 days."
-        confirmLabel="Move to trash"
+        title={`Delete ${deleting?.name ?? ''}?`}
+        description="Its moments are hidden too. You can restore it from Recently deleted for 30 days."
+        confirmLabel="Delete"
         danger
         loading={remove.isPending}
         onConfirm={async () => {
           if (!deleting) return
           await remove.mutateAsync(deleting.id)
-          toast.success(`${deleting.name} moved to trash`)
+          toast.success(`${deleting.name} deleted`)
           setDeleting(null)
         }}
       />

@@ -29,6 +29,7 @@ venv/bin/python manage.py backfill_thumbnails | purge_trash          # maintenan
 - **Uploads:** validate with `common.images.validate_image`; event images are `EventImage` rows with a generated thumbnail; entity covers are stored as a file name in `Entity.ImageFileName` under `media/entities/`.
 - **Auth:** session cookies + CSRF (SPA sends `X-CSRFToken`). Login/sign-up are rate limited; `REGISTRATION_OPEN=0` closes sign-up.
 - **Front end:** `src/lib/api.ts` (fetch + CSRF), `src/lib/queries.ts` (TanStack Query hooks; after writes everything except `me`/`config` is invalidated), `src/features/*` screens, `src/components/ui` primitives. Tailwind 4 theme tokens live in `src/styles/index.css`; dark mode is the `dark` class on `<html>`.
+- **UI wording vs code names:** the UI says *Collections* (API/model: Entity), *Moments* (Event), *Group* (category), *Details* (comments), *Recently deleted* (trash). Routes are `/collections`, `/collections/:id`, `/deleted`. Only user-facing text and routes use the friendly words; keep API and model names unchanged.
 - **Offline:** no CDNs; fonts and icons are bundled.
 
 ## Repo notes

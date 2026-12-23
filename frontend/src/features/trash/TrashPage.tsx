@@ -15,6 +15,7 @@ import {
 import { cn, formatDate } from '@/lib/utils'
 
 type Kind = 'entities' | 'events'
+const kindLabel: Record<Kind, string> = { entities: 'Collections', events: 'Moments' }
 interface Pending {
   kind: Kind
   id: string
@@ -39,7 +40,7 @@ export function TrashPage() {
       ? entityRows.map((e) => ({
           id: e.id,
           name: e.name,
-          sub: e.category || 'Entity',
+          sub: e.category || 'Collection',
           deleted: e.deleted_at,
         }))
       : eventRows.map((e) => ({
@@ -57,7 +58,7 @@ export function TrashPage() {
 
   return (
     <>
-      <PageHeader title="Trash" subtitle="Items are removed for good after 30 days." />
+      <PageHeader title="Recently deleted" subtitle="Items are removed for good after 30 days." />
       <div className="mb-5 inline-flex rounded-xl bg-surface-2 p-1" role="tablist">
         {(['entities', 'events'] as Kind[]).map((k) => (
           <button
@@ -66,11 +67,11 @@ export function TrashPage() {
             aria-selected={tab === k}
             onClick={() => setTab(k)}
             className={cn(
-              'cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium capitalize transition-colors',
+              'cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium transition-colors',
               tab === k ? 'bg-surface text-foreground shadow-soft' : 'text-muted',
             )}
           >
-            {k} ({k === 'entities' ? entityRows.length : eventRows.length})
+            {kindLabel[k]} ({k === 'entities' ? entityRows.length : eventRows.length})
           </button>
         ))}
       </div>
@@ -81,7 +82,7 @@ export function TrashPage() {
         <EmptyState
           icon={<Trash2 className="h-6 w-6" />}
           title="Nothing here"
-          text={`No deleted ${tab}.`}
+          text={`No ${kindLabel[tab].toLowerCase()} have been deleted recently.`}
         />
       ) : (
         <Card className="divide-y divide-border">

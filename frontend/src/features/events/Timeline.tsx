@@ -70,7 +70,7 @@ export function Timeline({
                           danger
                           icon={<Trash2 className="h-4 w-4" />}
                         >
-                          Move to trash
+                          Delete
                         </MenuItem>
                       </DropdownMenu>
                     </div>

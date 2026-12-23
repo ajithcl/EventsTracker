@@ -20,7 +20,7 @@ import {
 import type { EventItem } from '@/lib/types'
 
 const schema = z.object({
-  name: z.string().trim().min(1, 'Give the event a name').max(25, 'At most 25 characters'),
+  name: z.string().trim().min(1, 'Give this moment a name').max(25, 'At most 25 characters'),
   date: z.string().min(1, 'Pick a date'),
   comments: z.string().max(500, 'At most 500 characters'),
 })
@@ -45,7 +45,7 @@ export function EventFormDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !busy && onOpenChange(o)}
-      title={event ? 'Edit event' : 'Add event'}
+      title={event ? 'Edit moment' : 'Add a moment'}
       description="Capture what happened and attach a few photos."
       wide
     >
@@ -110,8 +110,8 @@ function EventForm({
       for (const file of newFiles) await uploadEventImage(saved.id, file).catch(() => failed++)
       await refresh()
       if (failed)
-        toast.warning(`Event saved, but ${failed} image change${failed > 1 ? 's' : ''} failed`)
-      else toast.success(event ? 'Event updated' : 'Event added')
+        toast.warning(`Moment saved, but ${failed} image change${failed > 1 ? 's' : ''} failed`)
+      else toast.success(event ? 'Moment updated' : 'Moment added')
       onDone()
     } catch (e) {
       if (e instanceof ApiError) {
@@ -136,7 +136,7 @@ function EventForm({
           <Input id="event-date" type="date" {...register('date')} />
         </Field>
       </div>
-      <Field label="Notes" htmlFor="event-comments" error={errors.comments?.message}>
+      <Field label="Details" htmlFor="event-comments" error={errors.comments?.message}>
         <Textarea id="event-comments" maxLength={500} {...register('comments')} />
       </Field>
       <div className="space-y-1.5">
@@ -171,7 +171,7 @@ function EventForm({
             label="Choose photos"
           />
         ) : (
-          <p className="text-xs text-muted">This event has the maximum of {MAX_IMAGES} photos.</p>
+          <p className="text-xs text-muted">This moment has the maximum of {MAX_IMAGES} photos.</p>
         )}
       </div>
       <div className="flex justify-end gap-2 pt-2">
@@ -179,7 +179,7 @@ function EventForm({
           Cancel
         </Button>
         <Button type="submit" loading={busy}>
-          {event ? 'Save changes' : 'Add event'}
+          {event ? 'Save changes' : 'Add moment'}
         </Button>
       </div>
     </form>

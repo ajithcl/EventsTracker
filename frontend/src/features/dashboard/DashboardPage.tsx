@@ -33,7 +33,7 @@ export function DashboardPage() {
     return (
       <EmptyState
         icon={<CalendarDays className="h-6 w-6" />}
-        title="Could not load the dashboard"
+        title="Couldn't load your home page"
         action={<Button onClick={() => refetch()}>Retry</Button>}
       />
     )
@@ -41,13 +41,13 @@ export function DashboardPage() {
 
   const tiles = [
     {
-      label: 'Entities',
+      label: 'Collections',
       value: data.counts.entities,
       icon: Users,
       color: 'from-indigo-500 to-violet-600',
     },
     {
-      label: 'Events',
+      label: 'Moments',
       value: data.counts.events,
       icon: CalendarDays,
       color: 'from-sky-500 to-indigo-500',
@@ -65,10 +65,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title={`${greeting()}, ${user?.display_name}`}
-        subtitle="Here is what has been happening."
-      />
+      <PageHeader title={`${greeting()}, ${user?.display_name}`} subtitle="Here's what's new." />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tiles.map(({ label, value, icon: Icon, color }, i) => (
@@ -95,11 +92,11 @@ export function DashboardPage() {
         <div className="mt-8">
           <EmptyState
             icon={<Users className="h-6 w-6" />}
-            title="Start your first timeline"
-            text="Create an entity, such as a person, a pet or a project, then add events to it."
+            title="Start your first story"
+            text="Create a collection for someone or something you care about, then add moments to it."
             action={
               <Button asChild>
-                <Link to="/entities">Create an entity</Link>
+                <Link to="/collections">Create a collection</Link>
               </Button>
             }
           />
@@ -107,12 +104,12 @@ export function DashboardPage() {
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <Card className="p-5 lg:col-span-2">
-            <h2 className="mb-1 font-semibold">Events per month</h2>
+            <h2 className="mb-1 font-semibold">Moments per month</h2>
             <p className="mb-4 text-xs text-muted">Last 12 months</p>
             <div
               className="flex h-44 items-end gap-1.5 sm:gap-2"
               role="img"
-              aria-label="Bar chart of events per month"
+              aria-label="Bar chart of moments per month"
             >
               {data.per_month.map((m, i) => (
                 <div
@@ -150,7 +147,7 @@ export function DashboardPage() {
               {data.top_entities.map((t) => (
                 <li key={t.id}>
                   <Link
-                    to={`/entities/${t.id}`}
+                    to={`/collections/${t.id}`}
                     className="flex items-center justify-between rounded-xl px-2 py-1.5 hover:bg-surface-2"
                   >
                     <span className="truncate font-medium">{t.name}</span>
@@ -164,13 +161,13 @@ export function DashboardPage() {
           <Card className="p-5 lg:col-span-3">
             <h2 className="mb-4 font-semibold">Recently added</h2>
             {data.recent_events.length === 0 ? (
-              <p className="text-sm text-muted">No events yet.</p>
+              <p className="text-sm text-muted">No moments yet.</p>
             ) : (
               <ul className="divide-y divide-border">
                 {data.recent_events.map((e) => (
                   <li key={e.id}>
                     <Link
-                      to={`/entities/${e.entity_id}`}
+                      to={`/collections/${e.entity_id}`}
                       className="flex items-center gap-4 py-3 hover:opacity-80"
                     >
                       {e.images[0] ? (

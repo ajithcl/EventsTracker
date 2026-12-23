@@ -31,8 +31,8 @@ export function EntityFormDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={entity ? 'Edit entity' : 'New entity'}
-      description="A person, pet, place or thing you want to keep a timeline for."
+      title={entity ? 'Edit collection' : 'New collection'}
+      description="A person, pet, place or thing whose moments you want to keep."
     >
       {/* Mounted only while open, so each opening starts with fresh form state. */}
       <EntityForm entity={entity} onDone={() => onOpenChange(false)} />
@@ -62,7 +62,7 @@ function EntityForm({ entity, onDone }: { entity?: Entity; onDone: () => void })
   const onSubmit = handleSubmit(async (values) => {
     try {
       await save.mutateAsync({ ...values, cover: cover[0] ?? null, removeCover })
-      toast.success(entity ? 'Entity updated' : 'Entity created')
+      toast.success(entity ? 'Collection updated' : 'Collection created')
       onDone()
     } catch (e) {
       if (e instanceof ApiError) {
@@ -93,7 +93,7 @@ function EntityForm({ entity, onDone }: { entity?: Entity; onDone: () => void })
         <Input id="entity-name" autoFocus maxLength={20} {...register('name')} />
       </Field>
       <Field
-        label="Category"
+        label="Group"
         htmlFor="entity-category"
         hint="Optional, for example Family or Pets"
         error={errors.category?.message}
@@ -110,27 +110,27 @@ function EntityForm({ entity, onDone }: { entity?: Entity; onDone: () => void })
           ))}
         </datalist>
       </Field>
-      <Field label="Notes" htmlFor="entity-comments" error={errors.comments?.message}>
+      <Field label="Details" htmlFor="entity-comments" error={errors.comments?.message}>
         <Textarea id="entity-comments" maxLength={1000} {...register('comments')} />
       </Field>
       <div className="space-y-2">
-        <p className="text-sm font-medium">Cover image</p>
+        <p className="text-sm font-medium">Photo</p>
         {hasExistingCover && (
           <div className="flex items-center gap-3">
             <img src={entity!.cover!} alt="" className="h-16 w-16 rounded-lg object-cover" />
             <Button type="button" variant="ghost" size="sm" onClick={() => setRemoveCover(true)}>
-              Remove image
+              Remove photo
             </Button>
           </div>
         )}
-        <ImagePicker files={cover} onChange={setCover} label="Choose cover image" />
+        <ImagePicker files={cover} onChange={setCover} label="Choose a photo" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" loading={save.isPending}>
-          {entity ? 'Save changes' : 'Create entity'}
+          {entity ? 'Save changes' : 'Create collection'}
         </Button>
       </div>
     </form>

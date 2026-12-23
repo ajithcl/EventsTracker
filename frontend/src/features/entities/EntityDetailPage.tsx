@@ -48,9 +48,9 @@ export function EntityDetailPage() {
     return (
       <EmptyState
         icon={<CalendarX2 className="h-6 w-6" />}
-        title={notFound ? 'Entity not found' : 'Could not load this entity'}
+        title={notFound ? 'Collection not found' : "Couldn't load this collection"}
         text={notFound ? 'It may have been deleted.' : undefined}
-        action={<Button onClick={() => navigate('/entities')}>Back to entities</Button>}
+        action={<Button onClick={() => navigate('/collections')}>Back to collections</Button>}
       />
     )
   }
@@ -67,10 +67,10 @@ export function EntityDetailPage() {
   return (
     <>
       <Link
-        to="/entities"
+        to="/collections"
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> All entities
+        <ArrowLeft className="h-4 w-4" /> All collections
       </Link>
 
       <header className="mb-8 overflow-hidden rounded-card border border-border bg-surface shadow-soft">
@@ -96,12 +96,12 @@ export function EntityDetailPage() {
             )}
             <p className="mt-3 text-sm text-muted">
               <strong className="text-foreground">{e.event_count}</strong>{' '}
-              {e.event_count === 1 ? 'event' : 'events'}
+              {e.event_count === 1 ? 'moment' : 'moments'}
             </p>
           </div>
           <div className="flex gap-2 sm:flex-col">
             <Button onClick={() => setEventForm({ open: true })}>
-              <CalendarPlus className="h-4 w-4" /> Add event
+              <CalendarPlus className="h-4 w-4" /> Add a moment
             </Button>
             <Button variant="outline" onClick={() => setEntityForm(true)}>
               <Pencil className="h-4 w-4" /> Edit
@@ -114,8 +114,8 @@ export function EntityDetailPage() {
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <Input
-            aria-label="Search events"
-            placeholder="Search events"
+            aria-label="Search moments"
+            placeholder="Search moments"
             className="pl-10"
             value={search}
             onChange={(ev) => setSearch(ev.target.value)}
@@ -149,7 +149,7 @@ export function EntityDetailPage() {
           onChange={(ev) => setTo(ev.target.value)}
         />
         <Select
-          aria-label="Sort events"
+          aria-label="Sort moments"
           className="w-40"
           value={ordering}
           onChange={(ev) => setOrdering(ev.target.value)}
@@ -168,18 +168,18 @@ export function EntityDetailPage() {
       ) : events.isError ? (
         <EmptyState
           icon={<CalendarX2 className="h-6 w-6" />}
-          title="Could not load events"
+          title="Couldn't load moments"
           action={<Button onClick={() => events.refetch()}>Retry</Button>}
         />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<CalendarPlus className="h-6 w-6" />}
-          title={filtered ? 'No matching events' : 'No events yet'}
+          title={filtered ? 'No matching moments' : 'No moments yet'}
           text={filtered ? 'Try clearing the filters.' : `Add the first moment for ${e.name}.`}
           action={
             !filtered && (
               <Button onClick={() => setEventForm({ open: true })}>
-                <CalendarPlus className="h-4 w-4" /> Add event
+                <CalendarPlus className="h-4 w-4" /> Add a moment
               </Button>
             )
           }
@@ -198,7 +198,7 @@ export function EntityDetailPage() {
                 loading={events.isFetchingNextPage}
                 onClick={() => events.fetchNextPage()}
               >
-                Load older events
+                Load older moments
               </Button>
             </div>
           )}
@@ -215,15 +215,15 @@ export function EntityDetailPage() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Move "${deleting?.name ?? ''}" to trash?`}
-        description="You can restore it from the Trash for 30 days."
-        confirmLabel="Move to trash"
+        title={`Delete "${deleting?.name ?? ''}"?`}
+        description="You can restore it from Recently deleted for 30 days."
+        confirmLabel="Delete"
         danger
         loading={remove.isPending}
         onConfirm={async () => {
           if (!deleting) return
           await remove.mutateAsync(deleting.id)
-          toast.success('Event moved to trash')
+          toast.success('Moment deleted')
           setDeleting(null)
         }}
       />

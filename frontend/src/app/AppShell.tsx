@@ -5,10 +5,10 @@ import { DropdownMenu, MenuItem } from '@/components/ui/dropdown'
 import { useAuth } from '@/features/auth/AuthContext'
 import { cn } from '@/lib/utils'
 
-const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/entities', label: 'Entities', icon: Users },
-  { to: '/trash', label: 'Trash', icon: Trash2 },
+const nav: { to: string; label: string; short?: string; icon: typeof Users; end?: boolean }[] = [
+  { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/collections', label: 'Collections', icon: Users },
+  { to: '/deleted', label: 'Recently deleted', short: 'Deleted', icon: Trash2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -99,7 +99,7 @@ export function AppShell() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        {nav.map(({ to, label, icon: Icon, end }) => (
+        {nav.map(({ to, label, short, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -111,7 +111,7 @@ export function AppShell() {
               )
             }
           >
-            <Icon className="h-5 w-5" /> {label}
+            <Icon className="h-5 w-5" /> {short ?? label}
           </NavLink>
         ))}
       </nav>

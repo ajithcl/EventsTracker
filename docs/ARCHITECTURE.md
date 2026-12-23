@@ -32,7 +32,7 @@ sequenceDiagram
     participant D as Django
     participant DB as Database
     participant FS as media/
-    B->>D: GET /entities/abc (any non-API path)
+    B->>D: GET /collections/abc (any non-API path)
     D-->>B: frontend/dist/index.html
     B->>D: GET /api/v1/auth/me (session cookie)
     D-->>B: 200 user, or 401/403
