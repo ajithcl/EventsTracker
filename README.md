@@ -19,6 +19,6 @@ Then open http://127.0.0.1:8000/ and log in.
 
 Notes:
 - This app is intended for local use only. Keep the server on `127.0.0.1` and don't expose it to a network.
-- Data is stored in `db.sqlite3`, and uploaded images in the `static/images` folders under `entities/` and `events/`. Back these up if they matter.
+- Data is stored in `db.sqlite3`, and uploaded images in `media/entities/` and `media/events/`. Both are git-ignored. Back these up if they matter.
 - Forgot a password? Run `python manage.py changepassword <username>`.
 - More detail: see `docs/ARCHITECTURE.md`.

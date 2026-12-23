@@ -22,12 +22,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-p5#-8mutx)m_w7^%j*-q$qe%06*m+g-ath8gl#jo*483k)$*_8'
+# Taken from DJANGO_SECRET_KEY, else from a git-ignored .secret_key file that is
+# generated on first run.
+def _load_secret_key():
+    key = os.environ.get('DJANGO_SECRET_KEY')
+    if key:
+        return key
+    key_file = BASE_DIR / '.secret_key'
+    if not key_file.exists():
+        from django.core.management.utils import get_random_secret_key
+        key_file.write_text(get_random_secret_key())
+        key_file.chmod(0o600)
+    return key_file.read_text().strip()
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+SECRET_KEY = _load_secret_key()
+
+# Local-use default is on; set DJANGO_DEBUG=0 to turn it off.
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+
+LOGIN_URL = '/'
 
 
 # Application definition
@@ -130,7 +146,9 @@ STATIC_URL = '/static/'
 #  ]
 
 
-# MEDIA_URL = '/imagesXXX/'
+# Uploaded images (served by runserver only, see EventsTracker/urls.py)
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field

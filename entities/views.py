@@ -2,67 +2,65 @@
 # Entities Views        #
 #########################
 
-
-from django.shortcuts import render
-from django.http.response import JsonResponse
-from django.http import HttpResponse
-from django.views.decorators.csrf import csrf_exempt
-from .models import Entity
 import datetime
-from .functions import handle_uploaded_file
-from django.core import serializers
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET, require_POST
+
+from EventsTracker.common import api_login_required, save_uploaded_image
+from .forms import EntityForm
+from .models import Entity
 
 
-# Create your views here.
+@login_required
 def entities(request):
-    login_name = request.session['logged_user']
-
-    if len(login_name) == 0:
-        return HttpResponse ("Please login")
-    else:
-        return render(request, 'entities.html')
+    return render(request, 'entities.html')
 
 
-@csrf_exempt
+@require_POST
+@api_login_required
 def create_entity(request):
-    if request.method == 'POST':
-        login_name = request.session['logged_user']
-        input_entity_name = request.POST.get('entity_name', '')
-        input_comments = request.POST.get('comments', '')
+    form = EntityForm({'EntityName': request.POST.get('entity_name', ''),
+                       'Comments': request.POST.get('comments', '')})
+    if not form.is_valid():
+        return JsonResponse({'result': 'error', 'comments': _first_error(form)})
 
-        if len(request.FILES) > 0:
-            image_file = request.FILES['image_path']
-            uploaded_image_name = handle_uploaded_file(image_file)
-            if uploaded_image_name is None:
-                uploaded_image_name = ''
-        else:
-            uploaded_image_name = ''
+    image_name = ''
+    image_file = request.FILES.get('image_path')
+    if image_file:
+        try:
+            image_name = save_uploaded_image(image_file, 'entities', 'entity_')
+        except ValidationError as ex:
+            return JsonResponse({'result': 'error', 'comments': ex.messages[0]})
 
-        entity_object = Entity.objects.create(EntityName=input_entity_name,
-                                              CreatedDate=datetime.date.today(),
-                                              UpdatedDate=datetime.date.today(),
-                                              Comments=input_comments,
-                                              ImageFileName=uploaded_image_name,
-                                              UserId=login_name)
-
-        if entity_object is None:
-            return JsonResponse({'result': 'error',
-                                 'comments': 'Entity not created.'})
-        else:
-            return JsonResponse({'result': 'success',
-                                 'comments': 'Entity created.'})
-    else:
-        return JsonResponse({'result': 'error',
-                             'comments': 'Not a POST method'})
+    today = datetime.date.today()
+    entity = form.save(commit=False)
+    entity.user = request.user
+    entity.CreatedDate = today
+    entity.UpdatedDate = today
+    entity.ImageFileName = image_name
+    entity.save()
+    return JsonResponse({'result': 'success', 'comments': 'Entity created.'})
 
 
+@require_GET
+@api_login_required
 def get_entity_details(request):
-    if request.method == 'GET':
-        login_name = request.session['logged_user']
-        entity_list = Entity.objects.filter(UserId=login_name)
-        entity_list = serializers.serialize('json', entity_list)
-        return JsonResponse({'result': 'success',
-                             'data': entity_list})
-    else:
-        return JsonResponse({'result': 'error',
-                             'comments': 'Not a GET method'})
+    entity_list = [
+        {
+            'id': e.id,
+            'name': e.EntityName,
+            'comments': e.Comments,
+            'image': f'/media/entities/{e.ImageFileName}' if e.ImageFileName else '',
+        }
+        for e in Entity.objects.filter(user=request.user).order_by('EntityName')
+    ]
+    return JsonResponse({'result': 'success', 'data': entity_list})
+
+
+def _first_error(form):
+    field, errors = next(iter(form.errors.items()))
+    return f'{field}: {errors[0]}'

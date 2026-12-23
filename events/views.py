@@ -2,68 +2,77 @@
 # EVENTS VIEW          #
 ########################
 
-from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.views.decorators.http import require_GET, require_POST
+
+from EventsTracker.common import api_login_required, save_uploaded_image
+from entities.models import Entity
+from .forms import EventForm
 from .models import Event
-from django.views.decorators.csrf import csrf_exempt
-from django.http.response import JsonResponse
-import datetime
-from .functions import handle_uploaded_file
-from django.core import serializers
 
 
-# Create your views here.
-
+@login_required
 def display_events(request):
-    entity_name = request.GET.get('entityname')
-    args = {'entity_name': entity_name}
-
-    return render(request, 'events.html', args)
+    entity = get_object_or_404(Entity, pk=_int_or_none(request.GET.get('entity')), user=request.user)
+    return render(request, 'events.html', {'entity': entity})
 
 
-@csrf_exempt
+@require_POST
+@api_login_required
 def create_event(request):
-    if request.method == 'POST':
-        login_name = request.session['logged_user']
-        input_entity_name = request.POST.get('entity_name', '')
-        input_event_name = request.POST.get('event_name', '')
-        input_event_date = request.POST.get('event_date', datetime.date.today())
-        input_comments = request.POST.get('comments', '')
+    # Only the logged-in user's own entities can receive events.
+    entity = Entity.objects.filter(pk=_int_or_none(request.POST.get('entity_id')),
+                                   user=request.user).first()
+    if entity is None:
+        return JsonResponse({'result': 'error', 'comments': 'Entity not found.'})
 
-        if len(request.FILES) > 0:
-            image_file = request.FILES['image_path']
-            uploaded_image_name = handle_uploaded_file(image_file)
-            if uploaded_image_name is None:
-                uploaded_image_name = ''
-        else:
-            uploaded_image_name = ''
+    form = EventForm({'EventDate': request.POST.get('event_date', ''),
+                      'EventName': request.POST.get('event_name', ''),
+                      'Comments': request.POST.get('comments', '')})
+    if not form.is_valid():
+        field, errors = next(iter(form.errors.items()))
+        return JsonResponse({'result': 'error', 'comments': f'{field}: {errors[0]}'})
 
-        event_object = Event.objects.create(EventDate=input_event_date,
-                                            EntityName=input_entity_name,
-                                            EventName=input_event_name,
-                                            Comments=input_comments,
-                                            UserId=login_name,
-                                            ImageFileName=uploaded_image_name
-                                            )
-        if event_object is None:
-            return JsonResponse({'result': 'error',
-                                 'comments': 'Event not created.'})
-        else:
-            return JsonResponse({'result': 'success',
-                                 'comments': 'Event created'})
-    else:
-        return JsonResponse({'result': 'error',
-                             'comments': 'Not a POST method'})
+    image_name = ''
+    image_file = request.FILES.get('image_path')
+    if image_file:
+        try:
+            image_name = save_uploaded_image(image_file, 'events', 'event_')
+        except ValidationError as ex:
+            return JsonResponse({'result': 'error', 'comments': ex.messages[0]})
+
+    event = form.save(commit=False)
+    event.entity = entity
+    event.ImageFileName = image_name
+    event.save()
+    return JsonResponse({'result': 'success', 'comments': 'Event created'})
 
 
+@require_GET
+@api_login_required
 def get_event_details(request):
-    if request.method == 'GET':
-        login_name = request.session['logged_user']
-        entity_name = request.GET.get('entity_name')
+    entity = Entity.objects.filter(pk=_int_or_none(request.GET.get('entity_id')),
+                                   user=request.user).first()
+    if entity is None:
+        return JsonResponse({'result': 'error', 'comments': 'Entity not found.'})
 
-        event_list = Event.objects.filter(UserId=login_name, EntityName=entity_name).order_by('-EventDate')
-        event_list = serializers.serialize('json', event_list)
-        return JsonResponse({'result': 'success',
-                             'data': event_list})
-    else:
-        return JsonResponse({'result': 'error',
-                             'comments': ' Not a GET method'})
+    event_list = [
+        {
+            'date': e.EventDate.isoformat(),
+            'name': e.EventName,
+            'comments': e.Comments,
+            'image': f'/media/events/{e.ImageFileName}' if e.ImageFileName else '',
+        }
+        for e in entity.events.order_by('-EventDate', '-id')
+    ]
+    return JsonResponse({'result': 'success', 'data': event_list})
+
+
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

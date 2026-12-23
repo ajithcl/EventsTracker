@@ -14,7 +14,7 @@ $(document).ready (function(){
 
         $.ajax({
             url: 'login/verify_login',
-            type: 'GET',
+            type: 'POST',
             data : form_input,
             success : function (output){
                 if (output['result'] == 'error'){

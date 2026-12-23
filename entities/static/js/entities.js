@@ -24,13 +24,15 @@ $(document).ready(function () {
             processData : false,
             contentType : false,
             success: function (data, status){
+                showMessage(entity_message, data.result == 'success' ? 'Record Created!' : data.comments,
+                            data.result == 'success');
                 if (data.result == 'success'){
-                    entity_message.removeAttribute('hidden');
-                    setTimeout (clearMessage, 4000);
+                    $('#entity_form')[0].reset();
+                    loadEntities();
                 }
             },
             error: function(xhr, desc, err){
-
+                showMessage(entity_message, 'Request failed (' + xhr.status + ').', false);
             }
         })
     })
@@ -60,47 +62,42 @@ $(document).ready(function () {
     entity_message.setAttribute('hidden', true);
     }
 
+ function showMessage(element, text, ok){
+    $('#entity_input_alert_message').text(text);
+    $(element).toggleClass('alert-success', ok).toggleClass('alert-danger', !ok);
+    element.removeAttribute('hidden');
+    setTimeout (clearMessage, 4000);
+ }
+
  // Function for loading all entity details
  function loadEntities(){
-    entity_cards_span = document.getElementById('entity_cards_span');
+    var cards = $('#entity_cards_span');
     $.ajax({
         url: 'get_entities',
         type: 'GET',
-        datatype:'JSON',
+        dataType: 'json',
         success: function (data){
-            if (data.result == 'success'){
-                entity_list = data.data;
-                entity_list = JSON.parse(entity_list)
-                entity_cards_html='';
-                if (entity_list.length > 0){
-                    entity_list.forEach(function(entity_value){
-                        entity_field = entity_value['fields']
-                        image_file_name = entity_field['ImageFileName']
-                        if (image_file_name.length != 0){
-                            image_file_name = "../static/images/entities/" + image_file_name;
-                        }
-                        else{
-                            image_file_name="";
-                        }
-                        entity_cards_html+=`
-                            <div class="card bg-light mb-2 text-center" data-rowid=${entity_field['EntityName']} style="max-width: 18rem;">
-                                <img class="card-img-top" src="${image_file_name}" >
-                                <div class="card-body">
-                                    <h5 class="card-title">${entity_field['EntityName']}</h5>
-                                    <p class="card-text">${entity_field['Comments']}</p>
-                                    <div class="card-footer bg-transparent">
-                                        <a href="../events?entityname=${entity_field['EntityName']}" class="btn btn-outline-success">Events</a>
-                                    </div>
-                                </div>
-                            </div>
-                                            `;
-                                        })
-
-                    entity_cards_span.innerHTML = entity_cards_html
+            if (data.result != 'success'){ return; }
+            cards.empty();
+            data.data.forEach(function(entity){
+                // Build the DOM with .text()/.attr() so user input is never parsed as HTML.
+                var card = $('<div class="card bg-light mb-2 text-center" style="max-width: 18rem;">');
+                if (entity.image){
+                    card.append($('<img class="card-img-top">').attr('src', entity.image));
                 }
-            }
+                var body = $('<div class="card-body">');
+                body.append($('<h5 class="card-title">').text(entity.name));
+                body.append($('<p class="card-text">').text(entity.comments));
+                var footer = $('<div class="card-footer bg-transparent">');
+                footer.append($('<a class="btn btn-outline-success">Events</a>')
+                    .attr('href', '../events/?entity=' + encodeURIComponent(entity.id)));
+                body.append(footer);
+                card.append(body);
+                cards.append(card);
+            });
         },
-        error: function(xhr, desc, err){
+        error: function(){
+            cards.text('Could not load entities.');
         }
     })
  }

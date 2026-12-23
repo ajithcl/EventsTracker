@@ -1,30 +1,26 @@
-from django.http.response import JsonResponse
-from django.shortcuts import render
-from django.http import HttpResponse
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
-# Create your views here.
 
 def login(request):
+    if request.user.is_authenticated:
+        return redirect('/entities/')
     return render(request, 'login.html')
 
 
-def logout (request):
-    request.session['logged_user'] = ''
-    return render(request, 'login.html')
+def logout(request):
+    auth_logout(request)
+    return redirect('/')
 
 
+@require_POST
 def verify_login(request):
-    # Get the input username and password 
-    login_name = request.GET.get ('login_name','')
-    login_password = request.GET.get('login_password','')
-
-    # Validate input user credentials 
-    user = authenticate (username=login_name, password=login_password)
-
+    user = authenticate(request,
+                        username=request.POST.get('login_name', ''),
+                        password=request.POST.get('login_password', ''))
     if user is None:
-        return JsonResponse ({'result':'error'})
-    else:
-        # Storing the logged user name in the request session
-        request.session['logged_user']=user.get_username()
-        return JsonResponse({'result':'success'})
+        return JsonResponse({'result': 'error'})
+    auth_login(request, user)
+    return JsonResponse({'result': 'success'})

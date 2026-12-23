@@ -30,9 +30,14 @@
             processData : false,
             contentType : false,
             success : function(data, status){
+                $('#event_input_alert_message').text(data.result == 'success' ? 'Event Created!' : data.comments);
+                $(event_form_message).toggleClass('alert-success', data.result == 'success')
+                                     .toggleClass('alert-danger', data.result != 'success');
+                event_form_message.removeAttribute('hidden');
+                setTimeout (clearMessage, 4000);
                 if (data.result == 'success'){
-                    event_form_message.removeAttribute('hidden');
-                    setTimeout (clearMessage, 4000);
+                    $('#event_form')[0].reset();
+                    loadEvents();
                 }
             },
             error : function (xhr, desc, err){
@@ -53,45 +58,31 @@
 
  // function for loading events list
  function loadEvents(){
-    table_body = document.getElementById('table_body');
-    const queryString = window.location.search;
-    const urlParams = new URLSearchParams(queryString);
-    entity_name = urlParams.get('entityname');
-
+    var tableBody = $('#table_body');
     $.ajax({
         url : 'get_events',
-        data : {"entity_name" : entity_name},
+        data : {"entity_id" : $('#entity').val()},
         type : 'GET',
-        datatype : 'JSON',
+        dataType : 'json',
         success : function (output){
-            if (output.result == 'success'){
-                event_list = output.data
-                event_list = JSON.parse(event_list)
-                event_table_html='';
-                if (event_list.length > 0){
-                    event_list.forEach(function(event_row){
-                        event_field = event_row['fields']
-                        image_file_name = event_field['ImageFileName'];
-                        if (image_file_name.length != 0){
-                            image_file_name = "../static/images/" + image_file_name
-                        }
-                        event_table_html+=`
-                                <tr>
-                                    <td>${event_field["EventDate"]}</td>
-                                    <td>${event_field["EventName"]}</td>
-                                    <td>${event_field["Comments"]}</td>
-                                    <td>
-                                        <img src="${image_file_name}" class="img-thumbnail" style="max-width:25%">
-                                    </td>
-                                </tr>
-                        `;
-                    })
-                    table_body.innerHTML=event_table_html;
-                }
-            }
-            else{
+            if (output.result != 'success'){
                 alert('Error while accessing the events.');
+                return;
             }
+            tableBody.empty();
+            output.data.forEach(function(ev){
+                // .text()/.attr() keep user input from being parsed as HTML.
+                var row = $('<tr>');
+                row.append($('<td>').text(ev.date));
+                row.append($('<td>').text(ev.name));
+                row.append($('<td>').text(ev.comments));
+                var imageCell = $('<td>');
+                if (ev.image){
+                    imageCell.append($('<img class="img-thumbnail" style="max-width:25%">').attr('src', ev.image));
+                }
+                row.append(imageCell);
+                tableBody.append(row);
+            });
         },
         error : function (xhr, desc, err){
             alert('Error while accessing the events..');
